@@ -1,0 +1,1 @@
+"""Local flight-price monitor."""

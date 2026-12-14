@@ -1,0 +1,72 @@
+name: Offline tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        run: npm ci
+      - name: Frontend interaction and API tests
+        run: npm test
+      - name: Check formatting
+        run: npm run format:check
+      - name: Typecheck and build production assets
+        run: npm run build
+
+  monitor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build local web assets for HTTP tests
+        working-directory: frontend
+        run: npm ci && npm run build
+      - name: Monitor tests
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python -m unittest discover -s tests -v
+      - name: Frontend syntax
+        run: |
+          node --check web/app.js
+          node --check web/itinerary.js
+          node --check web/quote-layout.js
+          node --check web/ui-lifecycle.js
+          node --test tests/itinerary.test.js tests/quote-layout.test.js tests/ui-lifecycle.test.js tests/price-insights.test.js
+
+  jipiao:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: vendor/JiPiao
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Install quote parsing dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Offline JiPiao tests
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python -m unittest discover -s tests -v
